@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finance Dashboard Testing UI</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; max-width: 800px; margin: auto; }
+        .card { border: 1px solid #ccc; padding: 15px; margin-bottom: 20px; border-radius: 5px; }
+        h2 { margin-top: 0; }
+        input, select, button { padding: 8px; margin: 5px 0; }
+        pre { background: #f4f4f4; padding: 10px; overflow-x: auto; }
+        button { cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>Finance Dashboard - Temporary UI</h1>
+    <p>Use this to easily test the backend API.</p>
+
+    <!-- Login Section -->
+    <div class="card" id="login-section">
+        <h2>1. Login</h2>
+        <input type="email" id="email" placeholder="Email" value="admin@example.com">
+        <input type="password" id="password" placeholder="Password" value="password123">
+        <button onclick="login()">Login</button>
+        <p id="login-status"></p>
+    </div>
+
+    <div style="display:none;" id="app-section">
+        <!-- Dashboard Summary -->
+        <div class="card">
+            <h2>2. Dashboard Summary</h2>
+            <button onclick="getSummary()">Load Summary</button>
+            <pre id="summary-output">Data will appear here...</pre>
+        </div>
+
+        <!-- Add Record -->
+        <div class="card">
+            <h2>3. Add a Record (Admin Only)</h2>
+            <input type="number" id="amt" placeholder="Amount (e.g. 500)">
+            <select id="type">
+                <option value="INCOME">INCOME</option>
+                <option value="EXPENSE">EXPENSE</option>
+            </select>
+            <input type="text" id="cat" placeholder="Category (e.g. Salary)">
+            <button onclick="addRecord()">Add Record</button>
+            <p id="add-status"></p>
+        </div>
+
+        <!-- View Records -->
+        <div class="card">
+            <h2>4. View All Records</h2>
+            <button onclick="getRecords()">Load Records</button>
+            <pre id="records-output">Data will appear here...</pre>
+        </div>
+    </div>
+
+    <script>
+        let token = "";
+
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    token = data.token;
+                    document.getElementById('login-status').innerText = "Logged in successfully as " + data.role;
+                    document.getElementById('login-status').style.color = "green";
+                    document.getElementById('app-section').style.display = "block";
+                } else {
+                    document.getElementById('login-status').innerText = "Error: " + data.message;
+                    document.getElementById('login-status').style.color = "red";
+                }
+            } catch (err) {
+                alert("Login failed");
+            }
+        }
+
+        async function getSummary() {
+            const res = await fetch('/api/dashboard/summary', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            const data = await res.json();
+            document.getElementById('summary-output').innerText = JSON.stringify(data, null, 2);
+        }
+
+        async function addRecord() {
+            const amount = parseFloat(document.getElementById('amt').value);
+            const type = document.getElementById('type').value;
+            const category = document.getElementById('cat').value;
+            
+            const res = await fetch('/api/records', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token 
+                },
+                body: JSON.stringify({
+                    amount,
+                    type,
+                    category,
+                    date: new Date().toISOString()
+                })
+            });
+            const data = await res.json();
+            if(res.ok) {
+                document.getElementById('add-status').innerText = "Record added!";
+                document.getElementById('add-status').style.color = "green";
+                getRecords(); // reload
+            } else {
+                document.getElementById('add-status').innerText = "Error: " + JSON.stringify(data.errors || data);
+                document.getElementById('add-status').style.color = "red";
+            }
+        }
+
+        async function getRecords() {
+            const res = await fetch('/api/records', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            const data = await res.json();
+            document.getElementById('records-output').innerText = JSON.stringify(data, null, 2);
+        }
+    </script>
+</body>
+</html>
